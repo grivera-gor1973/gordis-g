@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Gordis G</title>
 
-    <!-- Configuración PWA / App Instalable -->
     <meta name="application-name" content="Gordis G">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +12,6 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#1a1a2e">
 
-    <!-- Ícono SVG embebido para iOS y Android -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%2316213e'/%3E%3Ccircle cx='64' cy='64' r='38' fill='%2300d2ff' fill-opacity='0.2'/%3E%3Ctext x='64' y='82' font-size='56' text-anchor='middle' fill='%2300ff88'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%2316213e'/%3E%3Ccircle cx='64' cy='64' r='38' fill='%2300d2ff' fill-opacity='0.2'/%3E%3Ctext x='64' y='82' font-size='56' text-anchor='middle' fill='%2300ff88'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
 
@@ -128,3 +126,348 @@
             font-weight: bold;
             cursor: pointer;
             font-size: 0.85rem;
+        }
+        .btn-opcion.activo {
+            border-color: #00d2ff;
+            background-color: #0f3460;
+            color: #ffffff;
+        }
+        #btnJugar {
+            margin-top: 4px;
+            padding: 11px 24px;
+            border-radius: 10px;
+            border: none;
+            background-color: #00ff88;
+            color: #0f172a;
+            font-weight: bold;
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+        .controles-tactiles {
+            display: flex;
+            gap: 10px;
+            width: 360px;
+            max-width: 100%;
+            margin-top: 10px;
+        }
+        .btn-control {
+            flex: 1;
+            padding: 12px 8px;
+            border-radius: 10px;
+            border: 1px solid #00d2ff;
+            background-color: #0f3460;
+            color: white;
+            font-weight: bold;
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+        .btn-control:active {
+            background-color: #00d2ff;
+            color: #0f172a;
+        }
+    </style>
+</head>
+<body>
+    <h2>Gordis G</h2>
+
+    <div class="hud">
+        <span>Puntos: <span id="puntos">0</span></span>
+        <span id="record">Récord: <span id="mejorPuntaje">0</span></span>
+        <button type="button" id="btnSonido" aria-label="Sonido">🔊</button>
+    </div>
+
+    <div class="estado-powerups" id="estadoPowerups"></div>
+
+    <div class="contenedor-juego">
+        <canvas id="lienzo" width="360" height="320"></canvas>
+
+        <div id="pantallaInicio">
+            <h3 id="tituloOverlay">Gordis G</h3>
+            <p id="subtituloOverlay">Recoge las gemas verdes y esquiva los bloques rojos.</p>
+
+            <div class="etiqueta-grupo">Velocidad</div>
+            <div class="selector-grupo" id="grupoVelocidad">
+                <button type="button" class="btn-opcion activo" data-vel="2.5">Suave</button>
+                <button type="button" class="btn-opcion" data-vel="3.7">Media</button>
+                <button type="button" class="btn-opcion" data-vel="5.0">Rápida</button>
+            </div>
+
+            <button type="button" id="btnJugar">Comenzar</button>
+        </div>
+    </div>
+
+    <div class="controles-tactiles">
+        <button type="button" class="btn-control" id="btnIzq">◀ Izquierda</button>
+        <button type="button" class="btn-control" id="btnDer">Derecha ▶</button>
+    </div>
+
+    <script>
+        (function () {
+            const lienzo = document.getElementById("lienzo");
+            const ctx = lienzo.getContext("2d");
+            const puntosEl = document.getElementById("puntos");
+            const mejorEl = document.getElementById("mejorPuntaje");
+            const estadoPowerupsEl = document.getElementById("estadoPowerups");
+            const pantallaInicio = document.getElementById("pantallaInicio");
+            const tituloOverlay = document.getElementById("tituloOverlay");
+            const subtituloOverlay = document.getElementById("subtituloOverlay");
+            const btnJugar = document.getElementById("btnJugar");
+            const btnSonido = document.getElementById("btnSonido");
+            const btnIzq = document.getElementById("btnIzq");
+            const btnDer = document.getElementById("btnDer");
+            const botonesVel = document.querySelectorAll("#grupoVelocidad .btn-opcion");
+
+            let sonidoActivo = true;
+            let velocidadBase = 2.5;
+            let jugando = false;
+            let puntos = 0;
+            let mejorPuntaje = parseInt(localStorage.getItem("gordis_g_record") || "0", 10) || 0;
+            let escudoFrames = 0;
+            let cuadroActual = 0;
+            let idAnimacion = null;
+
+            mejorEl.textContent = mejorPuntaje;
+
+            const jugador = {
+                x: lienzo.width / 2 - 22,
+                y: lienzo.height - 34,
+                w: 44,
+                h: 20,
+                vx: 0,
+                vel: 5.2
+            };
+
+            let elementos = [];
+
+            function beep(frecuencia, duracion) {
+                if (!sonidoActivo) return;
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    const ac = new AudioCtx();
+                    const osc = ac.createOscillator();
+                    const gain = ac.createGain();
+                    osc.type = "sine";
+                    osc.frequency.value = frecuencia;
+                    gain.gain.value = 0.06;
+                    osc.connect(gain);
+                    gain.connect(ac.destination);
+                    osc.start();
+                    osc.stop(ac.currentTime + duracion);
+                } catch (e) {}
+            }
+
+            btnSonido.addEventListener("click", () => {
+                sonidoActivo = !sonidoActivo;
+                btnSonido.textContent = sonidoActivo ? "🔊" : "🔇";
+            });
+
+            botonesVel.forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    botonesVel.forEach((b) => b.classList.remove("activo"));
+                    btn.classList.add("activo");
+                    velocidadBase = parseFloat(btn.dataset.vel);
+                });
+            });
+
+            function mover(dir) {
+                jugador.vx = dir * jugador.vel;
+            }
+
+            [btnIzq, btnDer].forEach((btn, idx) => {
+                const dir = idx === 0 ? -1 : 1;
+                btn.addEventListener("pointerdown", () => mover(dir));
+                btn.addEventListener("pointerup", () => mover(0));
+                btn.addEventListener("pointerleave", () => mover(0));
+                btn.addEventListener("pointercancel", () => mover(0));
+            });
+
+            lienzo.addEventListener("pointerdown", (e) => {
+                if (!jugando) return;
+                const rect = lienzo.getBoundingClientRect();
+                const posX = (e.clientX - rect.left) / rect.width;
+                mover(posX < 0.5 ? -1 : 1);
+            });
+            lienzo.addEventListener("pointerup", () => mover(0));
+            lienzo.addEventListener("pointercancel", () => mover(0));
+
+            window.addEventListener("keydown", (e) => {
+                if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") mover(-1);
+                if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") mover(1);
+            });
+            window.addEventListener("keyup", (e) => {
+                if (
+                    e.key === "ArrowLeft" ||
+                    e.key === "a" ||
+                    e.key === "A" ||
+                    e.key === "ArrowRight" ||
+                    e.key === "d" ||
+                    e.key === "D"
+                ) {
+                    mover(0);
+                }
+            });
+
+            function crearElemento() {
+                const r = Math.random();
+                let tipo = "peligro";
+                if (r < 0.34) tipo = "gema";
+                else if (r < 0.44) tipo = "escudo";
+
+                const tam = tipo === "peligro" ? 26 : 18;
+                elementos.push({
+                    x: Math.random() * (lienzo.width - tam - 12) + 6,
+                    y: -tam,
+                    w: tam,
+                    h: tam,
+                    tipo,
+                    vel: velocidadBase + Math.random() * 1.1 + Math.min(puntos * 0.008, 2.2)
+                });
+            }
+
+            function hayChoque(a, b) {
+                return (
+                    a.x < b.x + b.w &&
+                    a.x + a.w > b.x &&
+                    a.y < b.y + b.h &&
+                    a.y + a.h > b.y
+                );
+            }
+
+            function actualizarHud() {
+                puntosEl.textContent = puntos;
+                if (puntos > mejorPuntaje) {
+                    mejorPuntaje = puntos;
+                    mejorEl.textContent = mejorPuntaje;
+                    localStorage.setItem("gordis_g_record", String(mejorPuntaje));
+                }
+                estadoPowerupsEl.textContent =
+                    escudoFrames > 0 ? "🛡️ Escudo activo (" + Math.ceil(escudoFrames / 60) + "s)" : "";
+            }
+
+            function iniciarPartida() {
+                puntos = 0;
+                escudoFrames = 0;
+                cuadroActual = 0;
+                elementos = [];
+                jugador.x = lienzo.width / 2 - jugador.w / 2;
+                jugador.vx = 0;
+                jugando = true;
+                actualizarHud();
+                pantallaInicio.style.display = "none";
+                if (idAnimacion) cancelAnimationFrame(idAnimacion);
+                bucle();
+            }
+
+            function finPartida() {
+                jugando = false;
+                if (idAnimacion) cancelAnimationFrame(idAnimacion);
+                beep(180, 0.25);
+                tituloOverlay.textContent = "Fin de partida";
+                subtituloOverlay.textContent = "Puntaje: " + puntos + " · Récord: " + mejorPuntaje;
+                btnJugar.textContent = "Jugar de nuevo";
+                pantallaInicio.style.display = "flex";
+            }
+
+            function dibujar() {
+                ctx.clearRect(0, 0, lienzo.width, lienzo.height);
+
+                ctx.fillStyle = "#00ff88";
+                ctx.beginPath();
+                ctx.roundRect(jugador.x, jugador.y, jugador.w, jugador.h, 6);
+                ctx.fill();
+
+                if (escudoFrames > 0) {
+                    ctx.strokeStyle = "#00d2ff";
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.roundRect(jugador.x - 4, jugador.y - 4, jugador.w + 8, jugador.h + 8, 9);
+                    ctx.stroke();
+                }
+
+                for (const el of elementos) {
+                    if (el.tipo === "gema") {
+                        ctx.fillStyle = "#ffd166";
+                        ctx.beginPath();
+                        ctx.arc(el.x + el.w / 2, el.y + el.h / 2, el.w / 2, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (el.tipo === "escudo") {
+                        ctx.fillStyle = "#00d2ff";
+                        ctx.beginPath();
+                        ctx.arc(el.x + el.w / 2, el.y + el.h / 2, el.w / 2, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = "#ff4d6d";
+                        ctx.beginPath();
+                        ctx.roundRect(el.x, el.y, el.w, el.h, 5);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            function bucle() {
+                if (!jugando) return;
+
+                jugador.x += jugador.vx;
+                if (jugador.x < 4) jugador.x = 4;
+                if (jugador.x + jugador.w > lienzo.width - 4) {
+                    jugador.x = lienzo.width - 4 - jugador.w;
+                }
+
+                if (escudoFrames > 0) {
+                    escudoFrames--;
+                    actualizarHud();
+                }
+
+                cuadroActual++;
+                if (cuadroActual % 30 === 0) {
+                    crearElemento();
+                }
+
+                for (let i = elementos.length - 1; i >= 0; i--) {
+                    const el = elementos[i];
+                    el.y += el.vel;
+
+                    if (hayChoque(jugador, el)) {
+                        if (el.tipo === "gema") {
+                            puntos += 10;
+                            beep(660, 0.08);
+                            actualizarHud();
+                            elementos.splice(i, 1);
+                            continue;
+                        } else if (el.tipo === "escudo") {
+                            escudoFrames = 300;
+                            beep(520, 0.12);
+                            actualizarHud();
+                            elementos.splice(i, 1);
+                            continue;
+                        } else {
+                            if (escudoFrames > 0) {
+                                escudoFrames = 0;
+                                beep(260, 0.12);
+                                actualizarHud();
+                                elementos.splice(i, 1);
+                                continue;
+                            } else {
+                                dibujar();
+                                finPartida();
+                                return;
+                            }
+                        }
+                    }
+
+                    if (el.y > lienzo.height + 30) {
+                        elementos.splice(i, 1);
+                    }
+                }
+
+                dibujar();
+                idAnimacion = requestAnimationFrame(bucle);
+            }
+
+            btnJugar.addEventListener("click", iniciarPartida);
+            dibujar();
+        })();
+    </script>
+</body>
+</html>
