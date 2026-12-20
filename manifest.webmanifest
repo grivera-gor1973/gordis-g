@@ -1,0 +1,25 @@
+{
+  "name": "Gordis G",
+  "short_name": "Gordis G",
+  "description": "Juego arcade PWA El Guerrero Gordis G con niveles, escudos y audio iOS.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090d16",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='38' fill='%230f172a'/%3E%3Ccircle cx='96' cy='78' r='34' fill='%2394a3b8'/%3E%3Cpath d='M48 162c6-33 27-51 48-51s42 18 48 51z' fill='%23dc2626'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230f172a'/%3E%3Ccircle cx='256' cy='208' r='90' fill='%2394a3b8'/%3E%3Cpath d='M128 432c16-88 72-136 128-136s112 48 128 136z' fill='%23dc2626'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
